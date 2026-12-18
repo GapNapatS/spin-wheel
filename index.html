@@ -21,7 +21,7 @@ small{color:#555}
 <p>Spins: <input type="number" id="n" value="3" min="1" max="50" style="width:4em"> · <span id="count"></span></p>
 <div class="ptr">▼</div>
 <canvas id="c" width="700" height="700"></canvas>
-<div><button id="spin" disabled>SPIN</button> <label><input type="checkbox" id="names"> show names on the wheel</label></div>
+<div><button id="spin" disabled>SPIN</button> <label><input type="checkbox" id="names" checked> show names on the wheel</label></div>
 <div id="win"></div><div id="log"></div>
 <p><small>Each winner leaves the wheel. A launcher can open this page with a list in the part of the address after “#”, which browsers never send to the server.</small></p>
 <script>
@@ -38,7 +38,9 @@ function draw(){
   const r=340,a=2*Math.PI/n;
   for(let i=0;i<n;i++){x.beginPath();x.moveTo(350,350);x.arc(350,350,r,angle+i*a,angle+(i+1)*a);x.closePath();
     x.fillStyle=`hsl(${(i*137.5)%360},70%,${i%2?62:72}%)`;x.fill();
-    if(n<=60&&$('names').checked){x.save();x.translate(350,350);x.rotate(angle+(i+.5)*a);x.fillStyle='#000';x.font=(n>30?'13px':'20px')+' system-ui';x.textAlign='right';x.fillText(pool[i],r-12,5);x.restore()}}
+    if($('names').checked){const px=Math.min(22,2*Math.PI*r*.8/n);let t=pool[i],f=px;
+      if(f<14&&t.length>6){t='…'+t.slice(-4);f=Math.min(f*1.6,16)}   // crowded wheel: last 4 characters only
+      if(f>=6){x.save();x.translate(350,350);x.rotate(angle+(i+.5)*a);x.fillStyle='#000';x.font=Math.round(f)+'px system-ui';x.textAlign='right';x.textBaseline='middle';x.fillText(t,r-12,0);x.restore()}}}
 }
 $('spin').onclick=()=>{
   if(spinning||!pool.length)return;
