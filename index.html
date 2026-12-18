@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Spin wheel</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+body{font-family:system-ui,sans-serif;text-align:center;margin:0;padding:16px;background:#fff;color:#111}
+canvas{max-width:90vmin;height:auto}
+button,input,textarea{font-size:1.1rem;padding:8px 14px;margin:4px}
+textarea{width:min(520px,90vw);height:5em}
+#win{font-size:3rem;font-weight:700;min-height:4rem;word-break:break-all}
+#log{font-size:1.3rem}
+.ptr{font-size:2rem;margin-bottom:-14px}
+small{color:#555}
+</style></head><body>
+<h1>Spin wheel</h1>
+<div id="setup">
+  <p>Load a list: a CSV (first column) or paste one name per line. Nothing is uploaded; the list stays in this tab.</p>
+  <input type="file" id="f" accept=".csv,.txt"><br>
+  <textarea id="paste" placeholder="or paste names here, one per line"></textarea><br>
+  <button id="load">Load pasted list</button>
+</div>
+<p>Spins: <input type="number" id="n" value="3" min="1" max="50" style="width:4em"> · <span id="count"></span></p>
+<div class="ptr">▼</div>
+<canvas id="c" width="700" height="700"></canvas>
+<div><button id="spin" disabled>SPIN</button> <label><input type="checkbox" id="names"> show names on the wheel</label></div>
+<div id="win"></div><div id="log"></div>
+<p><small>Each winner leaves the wheel. A launcher can open this page with a list in the part of the address after “#”, which browsers never send to the server.</small></p>
+<script>
+let pool=[],won=[],angle=0,spinning=false;
+const $=id=>document.getElementById(id),c=$('c'),x=c.getContext('2d');
+function setList(list){pool=[...new Set(list.map(s=>s.trim()).filter(Boolean))];won=[];angle=0;$('log').textContent='';$('win').textContent='';draw();$('spin').disabled=!pool.length;upd()}
+function firstCol(t){const rows=t.replace(/^﻿/,'').split(/\r?\n/);const hasHeader=/[A-Za-z_]/.test(rows[0]||'')&&rows.length>1&&rows[0].includes(',');return (hasHeader?rows.slice(1):rows).map(l=>l.split(',')[0].replace(/"/g,''))}
+$('f').onchange=async e=>setList(firstCol(await e.target.files[0].text()));
+$('load').onclick=()=>setList($('paste').value.split(/\r?\n/));
+$('names').onchange=draw;
+function upd(){$('count').textContent=pool.length+' on the wheel, '+won.length+' drawn'}
+function draw(){
+  x.clearRect(0,0,700,700);const n=pool.length;if(!n)return;
+  const r=340,a=2*Math.PI/n;
+  for(let i=0;i<n;i++){x.beginPath();x.moveTo(350,350);x.arc(350,350,r,angle+i*a,angle+(i+1)*a);x.closePath();
+    x.fillStyle=`hsl(${(i*137.5)%360},70%,${i%2?62:72}%)`;x.fill();
+    if(n<=60&&$('names').checked){x.save();x.translate(350,350);x.rotate(angle+(i+.5)*a);x.fillStyle='#000';x.font=(n>30?'13px':'20px')+' system-ui';x.textAlign='right';x.fillText(pool[i],r-12,5);x.restore()}}
+}
+$('spin').onclick=()=>{
+  if(spinning||!pool.length)return;
+  if(won.length>=+$('n').value){$('win').textContent='All '+$('n').value+' spins done';return}
+  spinning=true;$('spin').disabled=true;$('win').textContent='…';
+  const n=pool.length,a=2*Math.PI/n;
+  const pick=crypto.getRandomValues(new Uint32Array(1))[0]%n;
+  const target=-Math.PI/2-(pick+.5)*a;            // pointer is at the top
+  let end=target-Math.floor(5+Math.random()*3)*2*Math.PI;
+  while(end>angle)end-=2*Math.PI;
+  const start=angle,dur=5000,t0=performance.now();
+  (function f(t){const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,4);angle=start+(end-start)*e;draw();
+    if(p<1)requestAnimationFrame(f);else done(pick)})(t0);
+};
+function done(i){
+  const id=pool.splice(i,1)[0];won.push(id);spinning=false;
+  $('win').textContent=id;$('log').textContent='Winners so far: '+won.join(', ');
+  draw();upd();$('spin').disabled=!pool.length||won.length>=+$('n').value;
+}
+// list passed in the address after "#d=" (base64 of a JSON array); removed from the address bar once read
+try{const m=location.hash.match(/^#d=(.+)$/);if(m){const arr=JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/-/g,'+').replace(/_/g,'/')))));if(Array.isArray(arr)){setList(arr.map(String));$('setup').style.display='none'}history.replaceState(null,'',location.pathname)}}catch(e){}
+</script></body></html>
